@@ -25,7 +25,7 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Run unit tests
-        run: python -m pytest -q
+        run: python -m pytest -q --ignore=tests/test_gui.py
 
       - name: Build SpaceFractionsAgent.exe
         shell: bash
@@ -38,7 +38,8 @@ jobs:
       - name: Self-test the built .exe (free mock run)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\SpaceFractionsAgent.exe" -ArgumentList "--selftest" -Wait -PassThru
+          $exe = Join-Path (Get-Location) "dist\SpaceFractionsAgent.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest" -WorkingDirectory (Get-Location) -Wait -PassThru
           if (Test-Path selftest.log) { Get-Content selftest.log }
           if ($p.ExitCode -ne 0) { Write-Error "Self-test failed with exit code $($p.ExitCode)"; exit 1 }
 

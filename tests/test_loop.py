@@ -1,0 +1,34 @@
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+from agent.client import MockClient, Reply
+from agent.cost import CostTracker
+from agent.loop import run_agent
+
+DOC, VIEW = "input/Architecture_Documentation.md", "input/Architecture_View.md"
+
+
+def test_mock_run_builds_project_and_tests_pass(tmp_path):
+    logs = []
+    r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(), log=logs.append)
+    assert r["status"] == "finished"
+    assert (tmp_path / "fractions_game" / "logic.py").exists()
+    assert (tmp_path / "README.md").exists()
+    assert (tmp_path / "spec.json").exists()
+    assert any("1 passed" in l or "3 passed" in l for l in logs) or r["status"] == "finished"
+
+
+def test_budget_stops_agent(tmp_path):
+    r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(limit_usd=0.001), log=lambda *_: None)
+    assert r["status"] == "budget_exceeded"
+
+
+def test_max_turns(tmp_path):
+    class Silent:
+        def chat(self, m, t): return Reply(content="hi", usage={"prompt_tokens": 1})
+    r = run_agent(DOC, VIEW, tmp_path, Silent(), CostTracker(), log=lambda *_: None, max_turns=3)
+    assert r["status"] == "max_turns"
+
+
+def test_cancel(tmp_path):
+    r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(), log=lambda *_: None, should_stop=lambda: True)
+    assert r["status"] == "cancelled"

@@ -12,11 +12,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDoubleSpinBox, QFileDia
 from agent.client import DeepSeekClient, MockClient, DEFAULT_MODEL
 from agent.cost import CostTracker
 from agent.loop import run_agent
-
-
-def app_dir() -> Path:
-    """Folder next to the .exe (or the project folder when run from source)."""
-    return Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+from app_paths import resource_dir
 
 
 class Worker(QObject):
@@ -60,6 +56,9 @@ class MainWindow(QWidget):
         self.mock = QCheckBox("Test mode (no API call, free)")
 
         form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        for e in (self.key, self.doc, self.view, self.out):
+            e.setMinimumWidth(420)
         form.addRow("DeepSeek API key:", self.key)
         form.addRow("Architecture_Documentation.md:", self._row(self.doc, self._pick_doc))
         form.addRow("Architecture_View.md:", self._row(self.view, self._pick_view))
@@ -94,7 +93,7 @@ class MainWindow(QWidget):
         return w
 
     def _preload_defaults(self):
-        base = app_dir() / "input"
+        base = resource_dir() / "input"
         for edit, name in ((self.doc, "Architecture_Documentation.md"), (self.view, "Architecture_View.md")):
             if (base / name).exists():
                 edit.setText(str(base / name))

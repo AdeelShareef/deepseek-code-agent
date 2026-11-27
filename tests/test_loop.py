@@ -32,3 +32,12 @@ def test_max_turns(tmp_path):
 def test_cancel(tmp_path):
     r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(), log=lambda *_: None, should_stop=lambda: True)
     assert r["status"] == "cancelled"
+
+
+def test_mock_run_with_inprocess_pytest(tmp_path, monkeypatch):
+    """The path the frozen .exe uses (no `python -m pytest` subprocess)."""
+    monkeypatch.setenv("AGENT_INPROCESS_TESTS", "1")
+    logs = []
+    r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(), log=logs.append)
+    assert r["status"] == "finished"
+    assert any("passed" in l for l in logs)

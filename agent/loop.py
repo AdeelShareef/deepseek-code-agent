@@ -54,7 +54,13 @@ def run_agent(doc_path, view_path, out_dir, client, cost: CostTracker | None = N
                     args = None
                 result = box.dispatch(c["name"], args) if args is not None else "ERROR: invalid JSON arguments"
                 shown = c["name"] + (f" {args.get('path','')}" if isinstance(args, dict) else "")
-                log(f"  tool: {shown.strip()} -> {result.splitlines()[0][:90] if result else ''}")
+                lines = [l for l in (result or "").splitlines() if l.strip()]
+                if c["name"] == "run_tests":   # pytest prints its summary ("3 passed") last
+                    lines = [l for l in lines if "pytest exit code" not in l] or lines
+                    brief = lines[-1] if lines else ""
+                else:
+                    brief = lines[0] if lines else ""
+                log(f"  tool: {shown.strip()} -> {brief[:90]}")
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": result[:MAX_TOOL_RESULT]})
             if box.finished:
                 status = "finished"; break

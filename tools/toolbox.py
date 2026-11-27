@@ -1,5 +1,8 @@
 """Tools the LLM may call. Every path is sandboxed to the output directory."""
+import contextlib
+import io
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -70,9 +73,30 @@ class ToolBox:
         return "\n".join(items) or "(empty)"
 
     def _t_run_tests(self):
+        # Inside a PyInstaller .exe, sys.executable is the app itself, so `python -m pytest`
+        # would relaunch the GUI. Run pytest in-process there instead.
+        if getattr(sys, "frozen", False) or os.environ.get("AGENT_INPROCESS_TESTS") == "1":
+            return self._run_tests_inprocess()
         r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=short", "-x"],
                            cwd=self.root, capture_output=True, text=True, timeout=120)
         return (r.stdout + r.stderr)[-4000:] or "(no output)"
+
+    def _run_tests_inprocess(self):
+        import pytest
+        buf, old_cwd, root = io.StringIO(), os.getcwd(), str(self.root)
+        for name, mod in list(sys.modules.items()):      # forget stale copies of generated code
+            f = getattr(mod, "__file__", None)
+            if f and str(f).startswith(root):
+                del sys.modules[name]
+        sys.path.insert(0, root)
+        os.chdir(root)
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                code = pytest.main(["-q", "--tb=short", "-x", "-p", "no:cacheprovider", root])
+        finally:
+            os.chdir(old_cwd)
+            if root in sys.path: sys.path.remove(root)
+        return (buf.getvalue() + f"\n(pytest exit code {int(code)})")[-4000:]
 
     def _t_finish(self, summary):
         self.finished, self.summary = True, summary

@@ -60,7 +60,8 @@ def run_agent(doc_path, view_path, out_dir, client, cost: CostTracker | None = N
                     brief = lines[-1] if lines else ""
                 else:
                     brief = lines[0] if lines else ""
-                log(f"  tool: {shown.strip()} -> {brief[:90]}")
+                warn = "  [warning sent to model]" if "WARNING" in (result or "") else ""
+                log(f"  tool: {shown.strip()} -> {brief[:90]}{warn}")
                 messages.append({"role": "tool", "tool_call_id": c["id"], "content": result[:MAX_TOOL_RESULT]})
             if box.finished:
                 status = "finished"; break

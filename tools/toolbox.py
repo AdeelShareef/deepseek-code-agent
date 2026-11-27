@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,24 @@ TOOL_SCHEMAS = [
 ]
 
 
+_RAW_BUTTON = re.compile(r"(?<![\w.])(?:tk|tkinter)\.Button\s*\(")
+_IMPORTED_BUTTON = re.compile(r"from\s+tkinter\s+import[^\n]*\bButton\b")
+
+
+def lint_gui_code(path: str, content: str) -> list:
+    """Cheap checks for known GUI problems; the result is sent back to the model."""
+    warnings = []
+    if path.endswith(".py") and "tkinter" in content:
+        raw = _RAW_BUTTON.search(content) or (_IMPORTED_BUTTON.search(content)
+                                              and re.search(r"(?<![\w.])Button\s*\(", content))
+        if raw:
+            warnings.append(
+                "WARNING: tkinter.Button is used. On macOS its bg is ignored, so light text becomes "
+                "invisible. Replace it with the custom FlatButton(tk.Label) widget (explicit bg/fg, "
+                "hover colours, <Button-1> command) in gui/widgets.py and rewrite this file.")
+    return warnings
+
+
 class ToolBox:
     def __init__(self, root):
         self.root = Path(root).resolve()
@@ -56,7 +75,10 @@ class ToolBox:
         p = safe_join(self.root, path)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
-        return f"OK: wrote {path} ({len(content)} chars)"
+        msg = f"OK: wrote {path} ({len(content)} chars)"
+        for w in lint_gui_code(path, content):
+            msg += "\n" + w
+        return msg
 
     def _t_read_file(self, path):
         p = safe_join(self.root, path)

@@ -74,3 +74,17 @@ def test_toolbox_finish(tmp_path):
     t = ToolBox(tmp_path)
     t.dispatch("finish", {"summary": "done"})
     assert t.finished
+
+
+def test_lint_flags_raw_tk_button(tmp_path):
+    t = ToolBox(tmp_path)
+    bad = "import tkinter as tk\nb = tk.Button(root, text='x', bg='#000', fg='#fff')\n"
+    assert "WARNING" in t.dispatch("write_file", {"path": "gui/app.py", "content": bad})
+    bad2 = "from tkinter import Tk, Button\nb = Button(root, text='x')\n"
+    assert "WARNING" in t.dispatch("write_file", {"path": "gui/a2.py", "content": bad2})
+
+
+def test_lint_allows_flatbutton_and_ttk(tmp_path):
+    t = ToolBox(tmp_path)
+    good = "import tkinter as tk\nfrom tkinter import ttk\nb = FlatButton(root, text='x')\nc = ttk.Button(root)\n"
+    assert "WARNING" not in t.dispatch("write_file", {"path": "gui/ok.py", "content": good})

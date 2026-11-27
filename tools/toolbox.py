@@ -1,0 +1,79 @@
+"""Tools the LLM may call. Every path is sandboxed to the output directory."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from security.sandbox import safe_join, SecurityError
+
+MAX_READ = 20000
+
+TOOL_SCHEMAS = [
+    {"type": "function", "function": {
+        "name": "write_file", "description": "Create or overwrite a file inside the project.",
+        "parameters": {"type": "object", "properties": {
+            "path": {"type": "string", "description": "Relative path, e.g. game/main.py"},
+            "content": {"type": "string"}}, "required": ["path", "content"]}}},
+    {"type": "function", "function": {
+        "name": "read_file", "description": "Read a file from the project.",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+    {"type": "function", "function": {
+        "name": "list_dir", "description": "List files in the project (or a sub folder).",
+        "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}}},
+    {"type": "function", "function": {
+        "name": "run_tests", "description": "Run pytest inside the generated project and return the output.",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "finish", "description": "Call when the project is complete.",
+        "parameters": {"type": "object", "properties": {"summary": {"type": "string"}}, "required": ["summary"]}}},
+]
+
+
+class ToolBox:
+    def __init__(self, root):
+        self.root = Path(root).resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.finished = False
+        self.summary = ""
+
+    def dispatch(self, name: str, args: dict) -> str:
+        try:
+            fn = getattr(self, f"_t_{name}", None)
+            if fn is None:
+                return f"ERROR: unknown tool {name}"
+            return fn(**(args or {}))
+        except SecurityError as e:
+            return f"ERROR (security): {e}"
+        except TypeError as e:
+            return f"ERROR: bad arguments: {e}"
+        except Exception as e:  # report back to the model instead of crashing
+            return f"ERROR: {type(e).__name__}: {e}"
+
+    def _t_write_file(self, path, content):
+        p = safe_join(self.root, path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+        return f"OK: wrote {path} ({len(content)} chars)"
+
+    def _t_read_file(self, path):
+        p = safe_join(self.root, path)
+        if not p.is_file():
+            return f"ERROR: not a file: {path}"
+        return p.read_text(encoding="utf-8", errors="replace")[:MAX_READ]
+
+    def _t_list_dir(self, path="."):
+        p = self.root if path in (".", "") else safe_join(self.root, path)
+        if not p.is_dir():
+            return f"ERROR: not a directory: {path}"
+        items = sorted(str(f.relative_to(self.root)) for f in p.rglob("*")
+                       if f.is_file() and "__pycache__" not in f.parts and ".pytest_cache" not in f.parts)
+        return "\n".join(items) or "(empty)"
+
+    def _t_run_tests(self):
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=short", "-x"],
+                           cwd=self.root, capture_output=True, text=True, timeout=120)
+        return (r.stdout + r.stderr)[-4000:] or "(no output)"
+
+    def _t_finish(self, summary):
+        self.finished, self.summary = True, summary
+        return "Finished."

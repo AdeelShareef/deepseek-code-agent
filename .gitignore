@@ -1,0 +1,9 @@
+venv/
+.env
+output/
+dist/
+build/
+__pycache__/
+.pytest_cache/
+*.spec
+.DS_Store

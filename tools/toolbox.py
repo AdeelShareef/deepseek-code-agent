@@ -106,6 +106,11 @@ class ToolBox:
     def _run_tests_inprocess(self):
         import pytest
         buf, old_cwd, root = io.StringIO(), os.getcwd(), str(self.root)
+        old_std_out, old_std_err = sys.__stdout__, sys.__stderr__
+        if sys.__stdout__ is None:
+            sys.__stdout__ = sys.stdout or buf
+        if sys.__stderr__ is None:
+            sys.__stderr__ = sys.stderr or buf
         for name, mod in list(sys.modules.items()):      # forget stale copies of generated code
             f = getattr(mod, "__file__", None)
             if f and str(f).startswith(root):
@@ -114,9 +119,10 @@ class ToolBox:
         os.chdir(root)
         try:
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                code = pytest.main(["-q", "--tb=short", "-x", "-p", "no:cacheprovider", root])
+                code = pytest.main(["-q", "--tb=short", "-x", "-p", "no:cacheprovider", "--capture=sys", root])
         finally:
             os.chdir(old_cwd)
+            sys.__stdout__, sys.__stderr__ = old_std_out, old_std_err
             if root in sys.path: sys.path.remove(root)
         return (buf.getvalue() + f"\n(pytest exit code {int(code)})")[-4000:]
 

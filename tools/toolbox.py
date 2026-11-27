@@ -90,7 +90,7 @@ class ToolBox:
         p = self.root if path in (".", "") else safe_join(self.root, path)
         if not p.is_dir():
             return f"ERROR: not a directory: {path}"
-        items = sorted(str(f.relative_to(self.root)) for f in p.rglob("*")
+        items = sorted(str(f.relative_to(self.root)).replace("\\", "/") for f in p.rglob("*")
                        if f.is_file() and "__pycache__" not in f.parts and ".pytest_cache" not in f.parts)
         return "\n".join(items) or "(empty)"
 

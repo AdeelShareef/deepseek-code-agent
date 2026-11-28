@@ -15,22 +15,31 @@ def selftest() -> int:
     from app_paths import resource_dir
 
     lines = []
+    log_path = Path("selftest.log")
+    log_path.write_text("", encoding="utf-8")
+
+    def log(line):
+        # written line by line (a windowed .exe has no console), so if the run ever hangs
+        # the log still shows how far it got
+        lines.append(line)
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+
     try:
+        log("selftest started")
         out = Path(tempfile.mkdtemp(prefix="agent_selftest_"))
         inp = resource_dir() / "input"
         r = run_agent(inp / "Architecture_Documentation.md", inp / "Architecture_View.md",
-                      out, MockClient(), CostTracker(), log=lines.append)
+                      out, MockClient(), CostTracker(), log=log)
         ok = r["status"] == "finished" and (out / "fractions_game" / "logic.py").exists() \
             and any("passed" in l for l in lines)
         from agent.client import DeepSeekClient     # builds the real client object (no network call)
         DeepSeekClient("sk-selftest-dummy")
-        lines.append("real DeepSeek client object created OK")
-        lines.append(f"SELFTEST {'PASS' if ok else 'FAIL'}: {r}")
-        # the log goes to a file because a windowed .exe has no console
-        Path("selftest.log").write_text("\n".join(lines), encoding="utf-8")
+        log("real DeepSeek client object created OK")
+        log(f"SELFTEST {'PASS' if ok else 'FAIL'}: {r}")
         return 0 if ok else 1
     except Exception as e:
-        Path("selftest.log").write_text("\n".join(lines) + f"\nSELFTEST ERROR: {e!r}", encoding="utf-8")
+        log(f"SELFTEST ERROR: {e!r}")
         return 2
 
 

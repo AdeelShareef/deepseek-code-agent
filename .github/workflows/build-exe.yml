@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -25,9 +26,11 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Run unit tests
+        timeout-minutes: 8
         run: python -m pytest -q --ignore=tests/test_gui.py
 
       - name: Build SpaceFractionsAgent.exe
+        timeout-minutes: 12
         shell: bash
         run: |
           pyinstaller --noconfirm --onefile --windowed --name SpaceFractionsAgent \
@@ -36,10 +39,18 @@ jobs:
             main.py
 
       - name: Self-test the built .exe (free mock run)
+        timeout-minutes: 6
         shell: pwsh
         run: |
           $exe = Join-Path (Get-Location) "dist\SpaceFractionsAgent.exe"
-          $p = Start-Process -FilePath $exe -ArgumentList "--selftest" -WorkingDirectory (Get-Location) -Wait -PassThru
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest" -WorkingDirectory (Get-Location) -PassThru
+          if (-not $p.WaitForExit(180000)) {
+            Write-Host "Self-test TIMED OUT after 180 s - killing it. Progress so far:"
+            Get-Process -Name SpaceFractionsAgent -ErrorAction SilentlyContinue | Stop-Process -Force
+            if (Test-Path selftest.log) { Get-Content selftest.log }
+            exit 1
+          }
+          $p.WaitForExit()
           if (Test-Path selftest.log) { Get-Content selftest.log }
           if ($p.ExitCode -ne 0) { Write-Error "Self-test failed with exit code $($p.ExitCode)"; exit 1 }
 

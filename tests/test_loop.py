@@ -56,3 +56,12 @@ def test_inprocess_pytest_without_console(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "__stdout__", None)
     out = tb._run_tests_inprocess()
     assert "passed" in out and "INTERNALERROR" not in out
+
+
+def test_fresh_subfolder_when_output_not_empty(tmp_path):
+    (tmp_path / "old_run.txt").write_text("leftover")
+    r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(), log=lambda *_: None)
+    assert r["status"] == "finished"
+    assert r["output_dir"] != str(tmp_path) and r["output_dir"].startswith(str(tmp_path))
+    assert (tmp_path / "old_run.txt").read_text() == "leftover"          # old files untouched
+    assert (__import__("pathlib").Path(r["output_dir"]) / "fractions_game" / "logic.py").exists()

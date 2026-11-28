@@ -1,5 +1,6 @@
 """The agent loop: LLM asks for tools -> we run them -> we send results back."""
 import json
+import time
 from pathlib import Path
 
 from agent.cost import CostTracker, BudgetExceeded
@@ -14,6 +15,15 @@ def run_agent(doc_path, view_path, out_dir, client, cost: CostTracker | None = N
               log=print, max_turns: int = 30, should_stop=lambda: False) -> dict:
     cost = cost or CostTracker()
     out_dir = Path(out_dir)
+    if out_dir.exists() and any(out_dir.iterdir()):
+        # never mix a new run with files of an earlier run (stale tests / modules break the project)
+        stamp, n = time.strftime("run_%Y%m%d_%H%M%S"), 1
+        fresh = out_dir / stamp
+        while fresh.exists():
+            n += 1
+            fresh = out_dir / f"{stamp}_{n}"
+        out_dir = fresh
+        log(f"Output folder is not empty - using a fresh subfolder: {out_dir.name}")
     box = ToolBox(out_dir)
 
     log("Step 1/3: parsing input files to JSON ...")

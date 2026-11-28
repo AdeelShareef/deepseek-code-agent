@@ -155,6 +155,8 @@ class MainWindow(QWidget):
             self.thread.quit(); self.thread.wait(5000)
 
     def _on_done(self, result):
+        self.last_out = result.get("output_dir") or self.out.text()
+        self.append("Project folder: " + self.last_out)
         self._finish_thread()
         self.append(f"\nRESULT: {result['status']}  |  cost ${result['cost_usd']}")
         if result.get("summary"): self.append(result["summary"])
@@ -166,7 +168,7 @@ class MainWindow(QWidget):
         QMessageBox.critical(self, "Agent error", msg)
 
     def open_output(self):
-        QDesktopServices.openUrl(QUrl.fromLocalFile(self.out.text()))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(getattr(self, "last_out", None) or self.out.text()))
 
     def closeEvent(self, e):
         if self.worker: self.worker.stop()

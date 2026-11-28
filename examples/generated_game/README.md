@@ -1,96 +1,117 @@
 # Space Fractions
 
-Space Fractions is a desktop learning game for 6th-grade students. It is built
-with Python 3.11+ and the standard-library Tkinter GUI toolkit. The web,
-microservice, and Kubernetes material in the architecture document is treated
-as background context only; this implementation is intentionally a desktop app.
+A desktop learning game for 6th-grade students. The player answers fraction
+questions to fuel a rocket, earns a star rating at the end, and can review
+their best scores. The game is built with Python 3.11+ and the Tkinter standard
+library only; the architecture documentation's web/microservice stack is treated
+as non-binding background for this desktop implementation.
 
-## How to Run
+## Run the game
 
 ```bash
-python3 --version          # must be 3.11+
-python3 -m pip install -r requirements.txt
-python3 main.py
+python -m pip install -r requirements.txt   # only needed for pytest
+python main.py
 ```
 
-The app opens a 1000x720 window (minimum 900x650). Use the on-screen buttons:
+The game expects `questions.json` in the project root. Scores are written to
+`scores.json` automatically.
 
-- **Play Game** - start a shuffled fraction quiz.
-- **View Score** - see the latest and best saved scores.
-- **Help** - read instructions and the admin question-update note.
-- **Admin: Reload questions.json** - reload externally edited questions.
-- **Quit** - exit the app.
+## Run the tests
 
-## Admin Question Updates
+```bash
+python -m pytest
+```
 
-Edit `questions.json` in the project root, then click
-**Admin: Reload questions.json** from the main menu. No login is required.
+## Project structure
 
-Each question entry looks like:
+```
+main.py                  desktop entry point
+gui/
+  app.py                 Tk root, Starfield, Router, screen wiring
+  screens.py             all seven screens as Cards
+  theme.py               read-only GUI kit: colours, sizes, fonts
+  widgets.py             read-only GUI kit: Starfield, Router, Card, buttons
+game_logic/
+  __init__.py            public logic API
+  question.py            Question model and questions.json loader
+  game.py                Game state machine (Playing, Paused, GameOver)
+  scores.py              JSON-backed best-five score store
+questions.json           admin-editable fraction question bank
+tests/
+  test_game_logic.py     pytest tests for the logic layer
+```
+
+## Admin: update questions
+
+Edit `questions.json` in the project root. It must be a JSON array where every
+question has:
 
 ```json
 {
-  "id": "sf1",
-  "prompt": "What is 1/2 + 1/4?",
-  "options": ["3/4", "2/6", "1/8", "2/4"],
-  "correct_index": 0
+  "id": "q11",
+  "prompt": "2/5 + 1/5 =",
+  "options": ["3/5", "3/10", "1/5", "2/10"],
+  "answer": "3/5",
+  "explanation": "The denominators match, so add the numerators."
 }
 ```
 
-`correct_index` is a zero-based index into `options`. The file must contain a
-`"questions"` list with at least one valid question.
+Rules enforced by `game_logic.load_questions`:
 
-## Project Structure
+- `prompt`, `answer`, and `explanation` must be non-empty.
+- `options` must contain at least two unique values.
+- `answer` must be one of the `options`.
+- The file must contain at least one question.
 
-```
-main.py                 # desktop entry point
-questions.json          # admin-editable question bank
-requirements.txt        # test dependency only; app uses Tkinter stdlib
-game/
-  __init__.py
-  logic.py              # pure game logic: Question, Game, QuestionBank, ScoreStore
-gui/
-  __init__.py
-  app.py                # Tkinter screens and event handlers
-  theme.py              # single fixed colour/font palette
-  widgets.py            # FlatButton(tk.Label) used for every clickable button
-tests/
-  test_logic.py         # pytest tests for the logic layer only
-```
+Options are shuffled when a game starts, so the admin does not need to reorder
+answers manually.
 
-## Mapping to Requirements
+## Game rules and states
+
+- The game loads every question from `questions.json` (the shipped file contains
+  10 questions).
+- State machine: `Playing` -> `Paused` -> `Playing` -> `GameOver`.
+- Click an answer or press keys `1`-`4`. Press `Esc` to pause.
+- After each answer the game shows feedback and an explanation.
+- At the end the player receives:
+  - 3 stars for 90% or more correct
+  - 2 stars for 60% or more
+  - 1 star for 30% or more
+  - 0 stars below 30%
+- The best five scores are persisted locally in `scores.json`.
+
+## Mapping to the source specification
+
+### Functional requirement
 
 | Requirement | Implementation |
 | --- | --- |
-| FR-1 Play game | `Game` state machine and `show_playing()`/`show_game_over()` screens. |
-| NFR-1 Performance | Desktop app has no network calls; question bank loads once and game logic is O(1) per answer. |
-| ASR-1 Data durability | `ScoreStore` persists scores to `scores.json`; questions are persisted in `questions.json`. |
-| ASR-2 (empty) | Treated as no additional requirement. |
+| FR-1 Play game | Intro story, main menu, 10-question game, pause, feedback, GameOver/end screen, star rating, and score saving. |
 
-## Mapping to UML Views
+### Non-functional requirement
 
-| UML View | Where reflected |
+| Requirement | Implementation |
 | --- | --- |
-| UseCaseDiagram | Main menu buttons implement Play Game, View Score, View Help, and Admin Reload questions. |
-| ClassDiagram | `Game`, `Question`, `QuestionBank`, and `ScoreStore` live in `game/logic.py`; GUI classes are in `gui/`. |
-| StateDiagram | `Game.PLAYING`, `Game.PAUSED`, and `Game.GAME_OVER` implement `Playing`, `Paused`, `GameOver`, with `pause()`, `resume()`, and `gameOver()` transitions. |
-| Sequence/Collaboration diagrams | `Game.current_question()` returns a prompt/options; `submit_answer()` checks an answer; the GUI displays the result and advances. |
-| ActivityDiagram | Play flow is answer -> immediate feedback -> next -> final score -> Game Over. |
-| Package/Component/Deployment/Container diagrams | In this desktop delivery the distributed components are collapsed into `game/` and `gui/`, while still preserving the same responsibilities. |
+| NFR-1 Performance | Desktop app with no network, database, or external services; logic is pure Python and all questions are local JSON, so game flow is immediate. |
 
-## GUI Readability
+### Architectural significance requirements
 
-- Every clickable element is a `FlatButton(tk.Label)`. No native `tk.Button` is used.
-- All colours and fonts come from `gui/theme.py`, with explicit `bg` and `fg` on every widget.
-- The dark background, light text, and accent palette are designed for high contrast.
-- Question prompts are 26pt, answer options are 20pt, and titles are 30pt.
-- The window is resizable and centres content with generous spacing.
+| Requirement | Implementation |
+| --- | --- |
+| ASR-1 Data durability | Scores are persisted to `scores.json` after every completed game. |
+| ASR-2 (blank in source) | Not applicable. |
 
-## Tests
+### UML view traceability
 
-```bash
-python3 -m pytest
-```
-
-Tests cover question validation, JSON loading/saving, game state transitions,
-pause/resume, scoring, and score persistence.
+| UML view | Source element | Code location |
+| --- | --- | --- |
+| Use Case: Play Game | `GameScreen`, `Game` | `gui/screens.py`, `game_logic/game.py` |
+| Use Case: View Score | `ScoresScreen`, `ScoreStore` | `gui/screens.py`, `game_logic/scores.py` |
+| Use Case: View Help | `HelpScreen` | `gui/screens.py` |
+| Use Case: Update Questions | `questions.json` + `load_questions` | `questions.json`, `game_logic/question.py` |
+| Class: Game | `Game` | `game_logic/game.py` |
+| Class: Question | `Question` | `game_logic/question.py` |
+| Class: User/Admin | No login needed; the end user and question-file editor are represented by the GUI and JSON loader respectively | `gui/app.py`, `questions.json` |
+| State: Playing/Paused/GameOver | `GameState` and `Game` transitions | `game_logic/game.py` |
+| Sequence: Play Game | `GameScreen.choose -> Game.submit_answer -> render feedback` | `gui/screens.py`, `game_logic/game.py` |
+| Sequence: Update Questions | Admin edits JSON; `load_questions` validates on startup | `game_logic/question.py` |

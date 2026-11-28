@@ -3,7 +3,7 @@
 A desktop **code agent** that turns architecture documents into a working project. It reads two Markdown files (`Architecture_Documentation.md` and `Architecture_View.md`), converts them into a structured JSON spec, and lets **`deepseek-v4-pro`** (official DeepSeek API, function calling) build a complete desktop game, **Space Fractions**, by calling file and test tools in a loop.
 
 - **Demo video:** `[ADD YOUR YOUTUBE LINK HERE]`
-- **Windows download:** [`SpaceFractionsAgent.exe`](https://github.com/AdeelShareef/deepseek-code-agent/releases/download/v1.0/SpaceFractionsAgent.exe) (Release v1.0, no Python needed)
+- **Windows download:** [`SpaceFractionsAgent.exe`](https://github.com/AdeelShareef/deepseek-code-agent/releases/latest/download/SpaceFractionsAgent.exe) (Release v1.0, no Python needed)
 - **Sample generated project:** [`examples/generated_game`](examples/generated_game)
 
 ---
@@ -106,7 +106,7 @@ The log shows every turn, tool call and the running cost. **Cancel** stops after
 
 | Run | Turns | Tests passed | Estimated cost (from the app) |
 |---|---|---|---|
-| Sample run in `examples/generated_game` | 9 | 19 / 19 | about $0.13 |
+| Sample run in `examples/generated_game` | 24 | 12 / 12 | about $0.18 |
 
 Billed total from the DeepSeek Usage page: `[ADD YOUR NUMBER HERE]`
 
@@ -115,7 +115,7 @@ Billed total from the DeepSeek Usage page: `[ADD YOUR NUMBER HERE]`
 - **Sandboxed file access.** The model can only write inside the run's output folder; `..`, absolute paths and symlink escapes are rejected.
 - **Clean runs.** A non-empty output folder is never reused, so stale files from an earlier run cannot break a new project.
 - **Readable GUI on every OS.** The prompt forbids coloured `tk.Button` (macOS ignores its background, which makes light text invisible) and requires a custom `FlatButton` with a fixed high-contrast palette. A check in `write_file` sends a warning back to the model if it uses `tk.Button` anyway.
-- **Self-repair.** The model runs the generated tests and fixes failures itself (in the sample run it fixed one failing test, then all 19 passed).
+- **Self-repair.** The model runs the generated tests and fixes failures itself (in the sample run it fixed one failing test, then all 12 passed).
 - **Frozen-app support.** Inside the `.exe` the generated project's tests run in-process (there is no separate Python), with handling for the missing console of a windowed app.
 - **No secrets in the repo.** `.env` is git-ignored and the GUI never writes the key to disk.
 
@@ -128,7 +128,7 @@ To play the sample (needs Python 3.11+ with Tkinter):
 ```bash
 cd examples/generated_game
 python main.py
-python -m pytest -q       # 19 tests
+python -m pytest -q       # 12 tests
 ```
 
 ## Tests and CI

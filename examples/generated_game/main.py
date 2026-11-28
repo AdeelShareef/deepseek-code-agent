@@ -1,6 +1,6 @@
-"""Desktop entry point for Space Fractions."""
+"""Run the Space Fractions desktop game."""
+from gui.app import run
 
-from gui.app import main
 
 if __name__ == "__main__":
-    main()
+    run()

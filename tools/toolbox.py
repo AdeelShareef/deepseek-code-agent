@@ -106,19 +106,31 @@ class ToolBox:
     def _run_tests_inprocess(self):
         import pytest
         buf, old_cwd, root = io.StringIO(), os.getcwd(), str(self.root)
-        for name, mod in list(sys.modules.items()):      # forget stale copies of generated code
-            f = getattr(mod, "__file__", None)
-            if f and str(f).startswith(root):
-                del sys.modules[name]
+        # Top-level names of the generated project (game, gui, tests, ...). Modules with those
+        # names may already exist in this process (stale copies from an earlier run, or this
+        # app's own `gui` package), so hide them during the run and restore them afterwards.
+        names = {p.name for p in self.root.iterdir() if p.is_dir() and not p.name.startswith(".")}
+        # pytest imports test files by bare name (test_logic, conftest ...), so include those too
+        names |= {p.stem for p in self.root.rglob("*.py") if p.stem != "__init__"}
+        top = lambda mod_name: mod_name.split(".")[0]
+        saved = {n: m for n, m in sys.modules.items() if top(n) in names}
+        for n in saved:
+            del sys.modules[n]
         sys.path.insert(0, root)
         os.chdir(root)
         try:
             with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                code = pytest.main(["-q", "--tb=short", "-x", "-p", "no:cacheprovider", "--capture=sys", root])
+                # A windowed .exe has no console: sys.__stderr__ is None, and pytest's faulthandler
+                # plugin asserts it exists (INTERNALERROR AssertionError), so switch that plugin off.
+                code = pytest.main(["-q", "--tb=short", "-x", "-p", "no:cacheprovider",
+                                    "-p", "no:faulthandler", "--capture=sys", root])
         finally:
             os.chdir(old_cwd)
             if root in sys.path:
                 sys.path.remove(root)
+            for n in [n for n in sys.modules if top(n) in names]:   # drop the generated copies
+                del sys.modules[n]
+            sys.modules.update(saved)                                # put the originals back
         return (buf.getvalue() + f"\n(pytest exit code {int(code)})")[-4000:]
 
     def _t_finish(self, summary):

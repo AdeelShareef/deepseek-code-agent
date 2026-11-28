@@ -41,3 +41,18 @@ def test_mock_run_with_inprocess_pytest(tmp_path, monkeypatch):
     r = run_agent(DOC, VIEW, tmp_path, MockClient(), CostTracker(), log=logs.append)
     assert r["status"] == "finished"
     assert any("passed" in l for l in logs)
+
+
+def test_inprocess_pytest_without_console(tmp_path, monkeypatch):
+    """A windowed .exe has no console (sys.__stderr__ is None); run_tests must still work."""
+    import json
+    from tools.toolbox import ToolBox
+    tb = ToolBox(tmp_path)
+    c = MockClient()
+    for _ in range(2):
+        for call in c.chat([], []).tool_calls:
+            tb.dispatch(call["name"], json.loads(call["arguments"]))
+    monkeypatch.setattr(sys, "__stderr__", None)
+    monkeypatch.setattr(sys, "__stdout__", None)
+    out = tb._run_tests_inprocess()
+    assert "passed" in out and "INTERNALERROR" not in out

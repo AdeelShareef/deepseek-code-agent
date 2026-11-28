@@ -54,6 +54,22 @@ jobs:
           if (Test-Path selftest.log) { Get-Content selftest.log }
           if ($p.ExitCode -ne 0) { Write-Error "Self-test failed with exit code $($p.ExitCode)"; exit 1 }
 
+      - name: GUI smoke test (the real window must open inside the .exe)
+        timeout-minutes: 4
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = Join-Path (Get-Location) "dist\SpaceFractionsAgent.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--gui-smoketest" -WorkingDirectory (Get-Location) -PassThru
+          if (-not $p.WaitForExit(90000)) {
+            Write-Host "GUI smoke test TIMED OUT after 90 s - killing it"
+            Get-Process -Name SpaceFractionsAgent -ErrorAction SilentlyContinue | Stop-Process -Force
+            exit 1
+          }
+          $p.WaitForExit()
+          if (Test-Path gui_smoketest.log) { Get-Content gui_smoketest.log }
+          if ($p.ExitCode -ne 0) { Write-Error "GUI smoke test failed with exit code $($p.ExitCode)"; exit 1 }
+
       - uses: actions/upload-artifact@v4
         with:
           name: SpaceFractionsAgent-windows

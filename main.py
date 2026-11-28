@@ -43,8 +43,40 @@ def selftest() -> int:
         return 2
 
 
+def gui_smoketest() -> int:
+    """Opens the real window for two seconds. CI runs this on the built .exe to prove that the
+    PySide6 GUI starts and that the bundled input files are found. Result goes to gui_smoketest.log."""
+    from pathlib import Path
+    log = Path("gui_smoketest.log")
+    try:
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QApplication
+        app = QApplication(sys.argv)
+        app.setStyle("Fusion")
+        from gui.main_window import MainWindow
+        w = MainWindow()
+        w.show()
+        QTimer.singleShot(2000, app.quit)
+        app.exec()
+        checks = {
+            "window created": w.width() > 100 and w.height() > 100,
+            "bundled documentation file found": Path(w.doc.text()).is_file(),
+            "bundled views file found": Path(w.view.text()).is_file(),
+            "run button present": w.run_btn.isEnabled(),
+        }
+        failed = [name for name, ok in checks.items() if not ok]
+        log.write_text("\n".join(f"{'ok  ' if ok else 'FAIL'} {name}" for name, ok in checks.items())
+                       + ("\nGUI SMOKETEST FAIL" if failed else "\nGUI SMOKETEST PASS") + "\n", encoding="utf-8")
+        return 1 if failed else 0
+    except Exception as e:
+        log.write_text(f"GUI SMOKETEST ERROR: {e!r}\n", encoding="utf-8")
+        return 2
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    if "--gui-smoketest" in sys.argv:
+        sys.exit(gui_smoketest())
     from gui.main_window import main
     main()

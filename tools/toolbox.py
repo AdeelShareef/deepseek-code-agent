@@ -56,6 +56,7 @@ class ToolBox:
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.finished = False
+        self.protected = set()      # relative paths the model may not overwrite (the GUI kit)
         self.summary = ""
 
     def dispatch(self, name: str, args: dict) -> str:
@@ -73,6 +74,10 @@ class ToolBox:
 
     def _t_write_file(self, path, content):
         p = safe_join(self.root, path)
+        rel = p.relative_to(self.root).as_posix()
+        if rel in self.protected:
+            return (f"ERROR: {rel} is part of the provided GUI kit and is read-only. Import it instead "
+                    "(from gui import theme / from gui.widgets import ...). Put extra widgets or screens in a new file.")
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
         msg = f"OK: wrote {path} ({len(content)} chars)"

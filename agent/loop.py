@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 from agent.cost import CostTracker, BudgetExceeded
+from agent.kit import KIT_FILES
 from agent.prompts import SYSTEM_PROMPT, build_user_prompt
 from parser.md_parser import build_spec_json
 from tools.toolbox import ToolBox, TOOL_SCHEMAS
@@ -25,6 +26,13 @@ def run_agent(doc_path, view_path, out_dir, client, cost: CostTracker | None = N
         out_dir = fresh
         log(f"Output folder is not empty - using a fresh subfolder: {out_dir.name}")
     box = ToolBox(out_dir)
+    for rel, text in KIT_FILES.items():         # tested GUI kit: theme + widgets (read-only for the model)
+        target = box.root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    (box.root / "gui" / "__init__.py").write_text("", encoding="utf-8")
+    box.protected = set(KIT_FILES)
+    log("GUI kit added: " + ", ".join(KIT_FILES))
 
     log("Step 1/3: parsing input files to JSON ...")
     spec_json = build_spec_json(doc_path, view_path)

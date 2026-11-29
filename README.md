@@ -2,8 +2,8 @@
 
 A desktop **code agent** that turns architecture documents into a working project. It reads two Markdown files (`Architecture_Documentation.md` and `Architecture_View.md`), converts them into a structured JSON spec, and lets **`deepseek-v4-pro`** (official DeepSeek API, function calling) build a complete desktop game, **Space Fractions**, by calling file and test tools in a loop.
 
-- **Demo video:** `[ADD YOUR YOUTUBE LINK HERE]`
-- **Windows download:** [`SpaceFractionsAgent.exe`](https://github.com/AdeelShareef/deepseek-code-agent/releases/latest/download/SpaceFractionsAgent.exe) (Release v1.0, no Python needed)
+- **Demo video:** https://youtu.be/XlZPEVSotak?si=bB4dBOJ5JIQo07c3
+- **Windows download:** [`SpaceFractionsAgent.exe`](https://github.com/AdeelShareef/deepseek-code-agent/releases/latest/download/SpaceFractionsAgent.exe) (latest release, no Python needed)
 - **Sample generated project:** [`examples/generated_game`](examples/generated_game)
 
 ---
@@ -47,11 +47,13 @@ security/sandbox.py   every path is confined to the run's output folder
 | `agent/client.py` | DeepSeek client (OpenAI-compatible API) and a scripted `MockClient` |
 | `agent/prompts.py` | System prompt (desktop-only, readability rules, workflow) |
 | `agent/cost.py` | Token and cost tracking, automatic stop at the budget limit |
+| `agent/kit.py` | Tested GUI kit (theme, hover buttons, animated starfield, cards) written into every generated project |
 | `tools/toolbox.py` | The tools the model can call, plus a GUI code check |
 | `security/sandbox.py` | Path sandbox (blocks `..`, absolute paths and escapes) |
 | `tests/` | Unit and end-to-end tests |
 | `examples/generated_game/` | A complete project produced by one real agent run |
-| `.github/workflows/build-exe.yml` | Builds and self-tests the Windows `.exe` |
+| `.github/workflows/build-exe.yml` | Builds, self-tests and releases the Windows `.exe` |
+| `docs/` | The report (`REPORT.md`) and the design notes (`DESIGN_NOTES.md`) |
 
 Full report: [`docs/REPORT.md`](docs/REPORT.md)  
 Design notes (how this relates to the Claude Code reference projects): [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md)
@@ -111,13 +113,16 @@ The log shows every turn, tool call and the running cost. **Cancel** stops after
 |---|---|---|---|
 | Sample run in `examples/generated_game` | 24 | 12 / 12 | about $0.18 |
 
-Billed total from the DeepSeek Usage page: `[ADD YOUR NUMBER HERE]`
+Cost per run: a full generation run costs about $0.13 to $0.18 with `deepseek-v4-pro`; the app stops automatically at the budget limit you set.
+
+Billed total from the DeepSeek Usage page for the whole task, including all tests and failed attempts during development: 0.83
 
 ## Safety and reliability features
 
 - **Sandboxed file access.** The model can only write inside the run's output folder; `..`, absolute paths and symlink escapes are rejected.
 - **Clean runs.** A non-empty output folder is never reused, so stale files from an earlier run cannot break a new project.
 - **Readable GUI on every OS.** The prompt forbids coloured `tk.Button` (macOS ignores its background, which makes light text invisible) and requires a custom `FlatButton` with a fixed high-contrast palette. A check in `write_file` sends a warning back to the model if it uses `tk.Button` anyway.
+- **Themed GUI kit.** Every generated project starts with a tested kit (`gui/theme.py`, `gui/widgets.py`): space-themed starfield background, cards, hover buttons and a progress bar. The kit files are read-only for the model, which builds the game screens on top of them.
 - **Self-repair.** The model runs the generated tests and fixes failures itself (in the sample run it fixed one failing test, then all 12 passed).
 - **Frozen-app support.** Inside the `.exe` the generated project's tests run in-process (there is no separate Python), with handling for the missing console of a windowed app.
 - **No secrets in the repo.** `.env` is git-ignored and the GUI never writes the key to disk.
@@ -140,7 +145,9 @@ python -m pytest -q       # 12 tests
 python -m pytest -q       # the agent's own tests (parser, sandbox, cost, tools, loop, GUI)
 ```
 
-GitHub Actions (`windows-latest`) runs the unit tests, builds `SpaceFractionsAgent.exe` with PyInstaller, then **self-tests the built `.exe`** (`SpaceFractionsAgent.exe --selftest`, a free mock run that exercises the parser, the agent loop, the tools, in-process pytest and the DeepSeek client object). The `.exe` is attached to a GitHub Release whenever a `v*` tag is pushed.
+GitHub Actions (`windows-latest`) runs the unit tests, builds `SpaceFractionsAgent.exe` with PyInstaller, then **self-tests the built `.exe`** (`SpaceFractionsAgent.exe --selftest`, a free mock run that exercises the parser, the agent loop, the tools, in-process pytest and the DeepSeek client object). It then runs a **GUI smoke test** that opens the real window inside the built `.exe` and checks that the bundled input files are found. The `.exe` is attached to a GitHub Release whenever a `v*` tag is pushed.
+
+**Manual testing:** besides the automated Windows build, the released `.exe` and the generated game were run by hand on Windows laptops.
 
 ## Limitations
 

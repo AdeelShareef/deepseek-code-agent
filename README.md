@@ -53,6 +53,7 @@ security/sandbox.py   every path is confined to the run's output folder
 | `examples/generated_game/` | A complete project produced by one real agent run |
 | `.github/workflows/build-exe.yml` | Builds and self-tests the Windows `.exe` |
 
+Full report: [`docs/REPORT.md`](docs/REPORT.md)  
 Design notes (how this relates to the Claude Code reference projects): [`docs/DESIGN_NOTES.md`](docs/DESIGN_NOTES.md)
 
 ## Quick start

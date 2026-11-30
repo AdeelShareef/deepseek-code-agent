@@ -2,7 +2,7 @@
 
 A desktop **code agent** that turns architecture documents into a working project. It reads two Markdown files (`Architecture_Documentation.md` and `Architecture_View.md`), converts them into a structured JSON spec, and lets **`deepseek-v4-pro`** (official DeepSeek API, function calling) build a complete desktop game, **Space Fractions**, by calling file and test tools in a loop.
 
-- **Demo video:** https://youtu.be/XlZPEVSotak?si=bB4dBOJ5JIQo07c3
+- **Demo video:** https://youtu.be/XlZPEVSotak
 - **Windows download:** [`SpaceFractionsAgent.exe`](https://github.com/AdeelShareef/deepseek-code-agent/releases/latest/download/SpaceFractionsAgent.exe) (latest release, no Python needed)
 - **Sample generated project:** [`examples/generated_game`](examples/generated_game)
 
@@ -115,7 +115,7 @@ The log shows every turn, tool call and the running cost. **Cancel** stops after
 
 Cost per run: a full generation run costs about $0.13 to $0.18 with `deepseek-v4-pro`; the app stops automatically at the budget limit you set.
 
-Billed total from the DeepSeek Usage page for the whole task, including all tests and failed attempts during development: 0.83
+Billed total from the DeepSeek Usage page for the whole task, including all tests and failed attempts during development: 5.56 CNY (about $0.83)
 
 ## Safety and reliability features
 
